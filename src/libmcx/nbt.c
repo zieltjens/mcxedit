@@ -365,7 +365,7 @@ ssize_t nbt_addkey_str(u8 *restrict buf, const u8 *max,
 		*shead++ = *str++;
 		n++;
 	}
-	shead += unaligned_write_be16(head, n);
+	unaligned_write_be16(head, n);
 	head = shead;
 	return head - buf;
 }
