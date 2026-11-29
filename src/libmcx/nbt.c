@@ -354,9 +354,11 @@ ssize_t nbt_addkey_str(u8 *restrict buf, const u8 *max,
 	head += n;
 
 	u8 *shead = head+2;
+	if (shead > max)
+		return -EFAULT;
 	n = 0;
 	while (*str) {
-		if (head >= max)
+		if (shead >= max)
 			return -EFAULT;
 		if (n >= 0xFFFF)
 			return -EOVERFLOW;
