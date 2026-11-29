@@ -356,16 +356,15 @@ ssize_t nbt_addkey_str(u8 *restrict buf, const u8 *max,
 	u8 *shead = head+2;
 	if (shead > max)
 		return -EFAULT;
-	n = 0;
+	u8 *smax = shead + min(0xFFFF, max-shead);
+
 	while (*str) {
-		if (shead >= max)
-			return -EFAULT;
-		if (n >= 0xFFFF)
-			return -EOVERFLOW;
+		if (unlikely(shead >= smax)) {
+			return max == smax ? -EFAULT : -EOVERFLOW;
+		}
 		*shead++ = *str++;
-		n++;
 	}
-	unaligned_write_be16(head, n);
+	unaligned_write_be16(head, shead-head-2);
 	head = shead;
 	return head - buf;
 }
