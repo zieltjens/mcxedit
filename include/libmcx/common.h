@@ -5,6 +5,7 @@
 #define LIBMCX_STDDEF_H 1
 #include <assert.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdnoreturn.h>
 #include <sys/types.h>
