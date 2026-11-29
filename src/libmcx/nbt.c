@@ -148,26 +148,6 @@ depth_decrease:
 	return head - tag;
 }
 
-/* Copies "str" to "buf+2" without NUL-terminator.
- * If the bytes copied exceeds 0xFFFF, -EINVAL is returned.
- * The bytes copied is written to the first two bytes of buf.
- * Returns the offset in bytes from buf at which the data ended. */
-static ssize_t nbt_copy_str(u8 *restrict buf, const u8 *max,
-	const char *str)
-{
-	u8 *head = buf+2;
-	size_t n = 0;
-	while (*str) {
-		if (head >= max)
-			return -EFAULT;
-		if (n >= 0xFFFF)
-			return -EOVERFLOW;
-		*head++ = *str++;
-		n++;
-	}
-	return n + unaligned_write_be16(buf, n);
-}
-
 static ssize_t nbt_add_header(u8 *restrict buf, const u8 *max,
                             const char *name, enum nbt_tagid id)
 {
@@ -176,7 +156,9 @@ static ssize_t nbt_add_header(u8 *restrict buf, const u8 *max,
 		if (buf == max)
 			return -EFAULT;
 		*head++ = id;
-		ssize_t n = nbt_copy_str(head, max, name);
+		/* This function is also used by nbt_addkey_str.
+		 * That's fine, as long as we keep name NULL. */
+		ssize_t n = nbt_addkey_str(head, max, NULL, name);
 		if (n < 0) return n;
 		head += n;
 	}
@@ -371,9 +353,18 @@ ssize_t nbt_addkey_str(u8 *restrict buf, const u8 *max,
 	if (n < 0) return n;
 	head += n;
 
-	n = nbt_copy_str(head, max, str);
-	if (n < 0) return n;
-	head += n;
+	u8 *shead = head+2;
+	n = 0;
+	while (*str) {
+		if (head >= max)
+			return -EFAULT;
+		if (n >= 0xFFFF)
+			return -EOVERFLOW;
+		*shead++ = *str++;
+		n++;
+	}
+	shead += unaligned_write_be16(head, n);
+	head = shead;
 	return head - buf;
 }
 
