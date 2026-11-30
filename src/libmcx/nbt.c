@@ -1,17 +1,24 @@
 /* SPDX-License-Identifier: BSD-2-Clause
  * SPDX-FileCopyrightText: ©2025 Quinn Zieltjens <zieltjens@pigeonware.org>
  */
-#include <libmcx/nbt.h>
-
 #include "endian.h"
 #include <errno.h>
 #include <libmcx/common.h>
 #include <libmcx/error.h>
+#include <libmcx/nbt.h>
 #include <stddef.h>
 #include <string.h>
 #include <sys/types.h>
 
 #define PRIMITIVES 7
+
+enum nbt_platform nbt_platform = NBT_JAVA;
+
+#if BYTE_ORDER == BIG_ENDIAN
+#define SHOULD_BSWAP	NBT_BEDROCK
+#elif BYTE_ORDER == LITTLE_ENDIAN
+#define SHOULD_BSWAP	NBT_JAVA
+#endif
 
 static const u8 nbt_primitive_size[] = {
 	[NBT_END]      = 0,
@@ -72,7 +79,11 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 			/* Skip the tag name. */
 			if (head+2 > max)
 				return -EFAULT;
-			head += unaligned_read_be16(head) + 2;
+			if (nbt_platform == SHOULD_BSWAP)
+				head += unaligned_bswap_read16(head);
+			else
+				head += unaligned_read16(head);
+			head +=  2;
 
 			if (id < PRIMITIVES) {
 				head += nbt_primitive_size[id];
@@ -92,14 +103,21 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 			if (head+2 > max)
 				return -EFAULT;
 
-			head += unaligned_read_be16(head) + 2;
+			if (nbt_platform == SHOULD_BSWAP)
+				head += unaligned_bswap_read16(head);
+			else
+				head += unaligned_read16(head);
+			head += 2;
 			continue;
 		case NBT_LIST:
 			if (head+5 > max)
 				return -EFAULT;
 
 			id = *head++;
-			n = unaligned_read_be32(head);
+			if (nbt_platform == SHOULD_BSWAP)
+				n = unaligned_bswap_read32(head);
+			else
+				n = unaligned_read32(head);
 			if (n < 0) return -EOVERFLOW;
 			head += 4;
 
@@ -128,7 +146,10 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 			if (head+4 > max)
 				return -EFAULT;
 
-			n = unaligned_read_be32(head);
+			if (nbt_platform == SHOULD_BSWAP)
+				n = unaligned_bswap_read32(head);
+			else
+				n = unaligned_read32(head);
 			if (n < 0) return -EOVERFLOW;
 			head += nbt_primitive_size[id] * n + 4;
 			continue;
@@ -196,13 +217,25 @@ static ssize_t nbt_addkey_int(u8 *restrict buf, const u8 *max,
 		*head++ = val;
 		break;
 	case NBT_S16:
-		head += unaligned_write_be16(head, val);
+		if (nbt_platform == SHOULD_BSWAP)
+			unaligned_bswap_write16(head, val);
+		else
+			unaligned_write16(head, val);
+		head += 2;
 		break;
 	case NBT_S32:
-		head += unaligned_write_be32(head, val);
+		if (nbt_platform == SHOULD_BSWAP)
+			unaligned_bswap_write32(head, val);
+		else
+			unaligned_write32(head, val);
+		head += 4;
 		break;
 	case NBT_S64:
-		head += unaligned_write_be64(head, val);
+		if (nbt_platform == SHOULD_BSWAP)
+			unaligned_bswap_write64(head, val);
+		else
+			unaligned_write64(head, val);
+		head += 8;
 		break;
 	default:
 		return -EINVAL;
@@ -254,10 +287,18 @@ static ssize_t nbt_addkey_float(u8 *restrict buf, const u8 *max,
 
 	switch (id) {
 	case NBT_F32:
-		head += unaligned_write_be32(head, val.as_u32);
+		if (nbt_platform == SHOULD_BSWAP)
+			n = unaligned_bswap_write32(head, val.as_u32);
+		else
+			n = unaligned_write32(head, val.as_u32);
+		head += 4;
 		break;
 	case NBT_F64:
-		head += unaligned_write_be64(head, val.as_u64);
+		if (nbt_platform == SHOULD_BSWAP)
+			n = unaligned_bswap_write64(head, val.as_u64);
+		else
+			n = unaligned_write64(head, val.as_u64);
+		head += 8;
 		break;
 	default:
 		return -EINVAL;
@@ -296,12 +337,14 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, const u8 *max,
 	size_t size = len * membsize;
 	if (head+4+size > max)
 		return -EFAULT;
-	unaligned_write_be32(head, len);
+	if (nbt_platform != SHOULD_BSWAP) {
+		unaligned_write32(head, len);
+		head += 4;
+		memcpy(head, dat, size);
+		head += size;
+		return head - buf;
+	}
 	head += 4;
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-	memcpy(head, dat, size);
-	head += size;
-#else
 	switch (membsize) {
 	case 1:
 		memcpy(head, dat, size);
@@ -309,20 +352,19 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, const u8 *max,
 		break;
 	case 4:
 		while (len--) {
-			unaligned_write_be32(head, *( u32*)dat);
+			unaligned_bswap_write32(head, *(u32 *)dat);
 			head += 4;
 			dat  += 4;
 		}
 		break;
 	case 8:
 		while (len--) {
-			unaligned_write_be64(head, *( u64*)dat);
+			unaligned_bswap_write64(head, *(u64 *)dat);
 			head += 8;
 			dat  += 8;
 		}
 		break;
 	}
-#endif
 	return head - buf;
 }
 ssize_t nbt_addkey_arr_s8(u8 *restrict buf, const u8 *max,
@@ -364,7 +406,10 @@ ssize_t nbt_addkey_str(u8 *restrict buf, const u8 *max,
 		}
 		*shead++ = *str++;
 	}
-	unaligned_write_be16(head, shead-head-2);
+	if (nbt_platform == SHOULD_BSWAP)
+		unaligned_bswap_write16(head, shead-head-2);
+	else
+		unaligned_write16(head, shead-head-2);
 	head = shead;
 	return head - buf;
 }
@@ -387,7 +432,10 @@ ssize_t nbt_addkey_list(u8 *restrict buf, const u8 *max,
 	if (head+5 > max)
 		return -EFAULT;
 	*head++ = id;
-	unaligned_write_be32(head, len);
+	if (nbt_platform == SHOULD_BSWAP)
+		unaligned_bswap_write32(head, len);
+	else
+		unaligned_write32(head, len);
 	head += 4;
 	return head - buf;
 }
@@ -406,7 +454,12 @@ ssize_t nbt_addkey_compound(u8 *restrict buf, const u8 *max, const char *name)
 
 int nbt_tagnamecmp(const u8 *tag, const char *str)
 {
-	u16 n = unaligned_read_be16(++tag);
+	u16 n;
+	tag++;
+	if (nbt_platform == SHOULD_BSWAP)
+		n = unaligned_bswap_read16(tag);
+	else
+		n = unaligned_read16(tag);
 	tag += 2;
 	int v;
 

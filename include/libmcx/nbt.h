@@ -3,6 +3,7 @@
  */
 #ifndef LIBMCX_NBT_H
 #define LIBMCX_NBT_H 1
+#include <libmcx/common.h>
 #include <stdint.h>
 #include <sys/types.h>
 
@@ -25,10 +26,17 @@ enum nbt_tagid {
 	NBT_ARR_S64  = 0x0C,
 };
 
+enum nbt_platform {
+	NBT_JAVA,
+	NBT_BEDROCK,
+};
+
 struct nbt_cache {
 	uint8_t tags[NBT_NEST_MAX];
 	int32_t lens[NBT_NEST_MAX];
 };
+
+extern enum nbt_platform nbt_platform;
 
 #ifdef __cplusplus
 extern "C" {

@@ -32,8 +32,9 @@ struct mcx;
 
 /* These definitions will only be included for MCX source code. */
 #ifdef MCXEDIT_SOURCE
-#define __maybe_unused __attribute__((__unused__))
-#define __used         __attribute__((__used__))
+#define __alias(symbol) __attribute__((__alias__(#symbol)))
+#define __maybe_unused  __attribute__((__unused__))
+#define __used          __attribute__((__used__))
 
 #define fallthrough   __attribute__((__fallthrough__))
 #define always_inline __attribute__((__always_inline__)) inline

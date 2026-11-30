@@ -14,7 +14,16 @@
 #define MAY_UNALIGNED_ACCESS 1
 #endif
 
-#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#if !defined(BYTE_ORDER) || !defined(BIG_ENDIAN) || !defined(LITTLE_ENDIAN)
+#if  defined(BYTE_ORDER) ||  defined(BIG_ENDIAN) || defined(LITTLE_ENDIAN)
+#error "BYTE_ORDER, BIG_ENDIAN, LITTLE_ENDIAN should all be defined or undefined."
+#endif
+#define BYTE_ORDER	__BYTE_ORDER__
+#define BIG_ENDIAN	__BYTE_ORDER__
+#define LITTLE_ENDIAN	__BYTE_ORDER__
+#endif
+
+#if BYTE_ORDER == LITTLE_ENDIAN
 #define le16_to_host(x) ((__force u16)(le16)x)
 #define le32_to_host(x) ((__force u32)(le32)x)
 #define le64_to_host(x) ((__force u64)(le64)x)
