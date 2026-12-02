@@ -30,14 +30,14 @@ extern u16 snbt_ctype_flags[256];
  * but may be useful externally in certain circumstances.
  */
 
-#define snbt_ctype_ckmsk(c)	(snbt_ctype_flags[(unsigned char)(c)] & (mask))
+#define snbt_ctype_ckmsk(c, mask) (snbt_ctype_flags[(unsigned char)(c)]&(mask))
 
 #define snbt_isalnum(c) 	snbt_ctype_ckmsk(c, SNBT_ISALNUM)
 #define snbt_isalpha(c) 	snbt_ctype_ckmsk(c, SNBT_ISALPHA)
 #define snbt_isascii(c) 	((unsigned char)(c) <= 0x7F)
 #define snbt_isdigit(c) 	snbt_ctype_ckmsk(c, SNBT_ISDIGIT)
 #define snbt_islower(c) 	snbt_ctype_ckmsk(c, SNBT_ISLOWER)
-#define snbt_isupper(c) 	snbt_ctype_ckmsk(c, SNBT_ISSPACE)
+#define snbt_isspace(c) 	snbt_ctype_ckmsk(c, SNBT_ISSPACE)
 #define snbt_isupper(c) 	snbt_ctype_ckmsk(c, SNBT_ISUPPER)
 #define snbt_isxdigit(c)	snbt_ctype_ckmsk(c, SNBT_ISXDIGIT)
 
@@ -50,13 +50,13 @@ extern u16 snbt_ctype_flags[256];
 
 static inline unsigned char snbt_toupper(unsigned char c)
 {
-	if (mcx_islower(c))
+	if (snbt_islower(c))
 		c -= 'a' - 'A';
 	return c;
 }
 static inline unsigned char snbt_tolower(unsigned char c)
 {
-	if (mcx_isupper(c))
+	if (snbt_isupper(c))
 		c += 'a' - 'A';
 	return c;
 }
