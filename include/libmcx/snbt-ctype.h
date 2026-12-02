@@ -46,7 +46,8 @@ extern u16 snbt_ctype_flags[256];
 #define snbt_issnbtp(c) 	snbt_ctype_ckmsk(c, SNBT_ISSNBTP)
 #define snbt_issnbts(c) 	snbt_ctype_ckmsk(c, SNBT_ISSNBTS)
 
-#define snbt_is_tagid(c, id)	((unsigned char)(c) == (enum nbt_tagid)(id))
+#define snbt_get_tagid(c)	((unsigned char)(c))
+#define snbt_is_tagid(c, id)	(snbt_get_tagid(c) == (enum nbt_tagid)(id))
 
 static inline unsigned char snbt_toupper(unsigned char c)
 {
