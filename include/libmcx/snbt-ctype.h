@@ -3,7 +3,9 @@
  */
  #ifndef LIBMCX_SNBT_CTYPE_H
 #define LIBMCX_SNBT_CTYPE_H	1
+#include <libmcx/common.h>
 #include <libmcx/nbt.h>
+#include <stdint.h>
 
 #define SNBT_ISSPACE	0x0100
 #define SNBT_ISDIGIT	0x0200
@@ -18,7 +20,7 @@
 
 /* Upper byte encodes above classes,
  * lower byte encodes ID. */
-extern u16 snbt_ctype_flags[256];
+extern uint16_t snbt_ctype_flags[256];
 
 /*
  * STDC defines these as using "int",
