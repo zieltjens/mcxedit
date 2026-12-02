@@ -160,34 +160,31 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 			if (size < 0) return size;
 			head += size;
 			continue;
-		case NBT_LIST:
-			if (head+5 > max)
-				return -EFAULT;
-
-			id = *head++;
-			size = nbt_poparray(head, max, 0, &n);
-			if (size < 0) return size;
-			head += size;
-
-			if (n == 0) continue;
-
-			/* NOTE: TAG_END is allowed, but has a size of 0. */
-			if (id < PRIMITIVES) {
-				/* TODO: Test how Minecraft treats depth.*/
-				/* WARN: Because depth never increases, it isn't
-				 * checked.  This may result in the data being
-				 * treated as "fine", whilst the Minecraft
-				 * code doesn't treat it as such.
-				 * I don't know what the Minecraft code does,
-				 * nor do I see this as too big of an issue. */
-				head += nbt_primitive_size[id] * n;
-				continue;
-			}
-			goto depth_increase;
 		case NBT_COMPOUND:
 			n  = 0;
 			id = 0;
 			goto depth_increase;
+		case NBT_LIST:
+			if (head+5 > max)
+				return -EFAULT;
+			id = *head++;
+
+			if (id >= PRIMITIVES) {
+				size = nbt_poparray(head, max, 0, &n);
+				if (size < 0) return size;
+				head += size;
+				if (n == 0) continue; /* Just ignore it */
+				goto depth_increase;
+			}
+			/* NOTE: TAG_END is allowed, but has a size of 0. */
+			/* TODO: Test how Minecraft treats depth.*/
+			/* WARN: Because depth never increases, it isn't
+			 * checked.  This may result in the data being
+			 * treated as "fine", whilst the Minecraft
+			 * code doesn't treat it as such.
+			 * I don't know what the Minecraft code does,
+			 * nor do I see this as too big of an issue. */
+			fallthrough;
 		case NBT_ARR_S8:
 		case NBT_ARR_S32:
 		case NBT_ARR_S64:
