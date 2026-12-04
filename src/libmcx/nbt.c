@@ -169,21 +169,16 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 				return -EFAULT;
 			id = *head++;
 
+			/* NOTE: TAG_END is allowed, but has a size of 0. */
 			if (id >= PRIMITIVES) {
+				if (depth >= NBT_NEST_MAX-1)
+					return -EMCXITER;
 				size = nbt_poparray(head, max, 0, &n);
 				if (size < 0) return size;
 				head += size;
 				if (n == 0) continue; /* Just ignore it */
 				goto depth_increase;
 			}
-			/* NOTE: TAG_END is allowed, but has a size of 0. */
-			/* TODO: Test how Minecraft treats depth.*/
-			/* WARN: Because depth never increases, it isn't
-			 * checked.  This may result in the data being
-			 * treated as "fine", whilst the Minecraft
-			 * code doesn't treat it as such.
-			 * I don't know what the Minecraft code does,
-			 * nor do I see this as too big of an issue. */
 			fallthrough;
 		case NBT_ARR_S8:
 		case NBT_ARR_S32:
