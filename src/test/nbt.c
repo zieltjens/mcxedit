@@ -58,6 +58,22 @@ static int nbt_taglen_value(void)
 }
 test_register(nbt_taglen_value);
 
+static int nbt_taglen_array(void)
+{
+	s32 arr[32] = {0x50505050, 0x50505050, 0x50505050, 0, 0, /* ... */ };
+	u8 *buf = nbtdat;
+	buf += logwrap(nbt_addkey_arr_s32(buf, nbtdatmax, "array", arr, 32));
+	ssize_t expected = buf - nbtdat;
+	ssize_t acquired = nbt_taglen(nbtdat, expected, 0, &cache);
+	if (acquired < 0)
+		testmsg("%s\n", mcx_strerror(-acquired));
+	if (acquired != expected)
+		testmsg("expected: %lld, acquired: %lld\n",
+			(llong)expected, (llong)acquired);
+	return !(acquired == expected);
+}
+test_register(nbt_taglen_array);
+
 static int nbt_taglen_compound(void)
 {
 	u8 *buf = nbtdat;
