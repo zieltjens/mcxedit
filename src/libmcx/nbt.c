@@ -12,6 +12,10 @@
 
 #define PRIMITIVES 7
 
+/* We generally assume no truncation for s64 to ssize_t, let's check that. */
+static_assert(sizeof(ssize_t) >= 8,
+		"Expected ssize_t to be at least 64-bit.");
+
 enum nbt_platform nbt_platform = NBT_JAVA;
 
 #if BYTE_ORDER == BIG_ENDIAN
@@ -76,24 +80,28 @@ static inline __maybe_unused size_t nbt_unaligned_write64(u8 *buf, u64 val)
 	return unaligned_write64(buf, val);
 }
 
-static ssize_t nbt_popstring(const u8 *buf, const u8 *end)
+static ssize_t nbt_popstring(const u8 *buf, size_t maxlen)
 {
-	if (buf+2 > end)
+	if (maxlen < 2)
 		return -EFAULT;
 	u32 v = nbt_unaligned_read16(buf)+2;
+	if (maxlen < v)
+		return -EFAULT;
 	return v;
 }
-static ssize_t nbt_poparray(const u8 *buf, const u8 *end,
+static ssize_t nbt_poparray(const u8 *buf, size_t maxlen,
 		size_t membsize, s32 *length)
 {
 	if (membsize > nbt_primitive_size[NBT_S64])
 		return -EINVAL;
-	if (buf+4 > end)
+	if (maxlen < 4)
 		return -EFAULT;
 	s32 n = nbt_unaligned_read32(buf);
 	if (n < 0) return -ERANGE;
 
 	s64 v = n * membsize + 4;
+	if (maxlen < v)
+		return -EFAULT;
 	*length = n;
 	return v;
 }
@@ -122,12 +130,18 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 	ssize_t size;
 	enum nbt_tagid id;
 	const u8 *head = tag;
-	const u8 *max  = tag + maxlen;
+
+	/* maxlen=0 shouldn't mean that the arguments are invalid.
+	 * Just error out when we try to use it. */
+	if (maxlen && add_overflow_p((uintptr_t)tag, maxlen-1, (uintptr_t)0))
+		return -EINVAL;
+
 	do {
 		if (!cache->tags[depth]) {
-			if (head+1 > max)
+			if (maxlen < 1)
 				return -EFAULT;
 			id = *head++;
+			maxlen--;
 
 			if (id == NBT_END) {
 				/* If we were called on an end tag,
@@ -137,12 +151,15 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 			}
 
 			/* Skip the tag name. */
-			size = nbt_popstring(head, max);
+			size = nbt_popstring(head, maxlen);
 			if (size < 0) return size;
-			head += size;
+			head   += size;
+			maxlen -= size;
 
 			if (id < PRIMITIVES) {
-				head += nbt_primitive_size[id];
+				size = nbt_primitive_size[id];
+				head   += size;
+				maxlen -= size;
 				continue;
 			}
 		} else {
@@ -156,26 +173,29 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 		s32 n;
 		switch (id) {
 		case NBT_STR:
-			size = nbt_popstring(head, max);
+			size = nbt_popstring(head, maxlen);
 			if (size < 0) return size;
-			head += size;
+			head   += size;
+			maxlen -= size;
 			continue;
 		case NBT_COMPOUND:
 			n  = 0;
 			id = 0;
 			goto depth_increase;
 		case NBT_LIST:
-			if (head+5 > max)
+			if (maxlen < 5)
 				return -EFAULT;
 			id = *head++;
+			maxlen--;
 
 			/* NOTE: TAG_END is allowed, but has a size of 0. */
 			if (id >= PRIMITIVES) {
 				if (depth >= NBT_NEST_MAX-1)
 					return -EMCXITER;
-				size = nbt_poparray(head, max, 0, &n);
+				size = nbt_poparray(head, maxlen, 0, &n);
 				if (size < 0) return size;
-				head += size;
+				head   += size;
+				maxlen -= size;
 				if (n == 0) continue; /* Just ignore it */
 				goto depth_increase;
 			}
@@ -183,10 +203,11 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 		case NBT_ARR_S8:
 		case NBT_ARR_S32:
 		case NBT_ARR_S64:
-			size = nbt_poparray(head, max,
+			size = nbt_poparray(head, maxlen,
 					nbt_primitive_size[id], &n);
 			if (size < 0) return size;
-			head += size;
+			head   += size;
+			maxlen -= size;
 			continue;
 		}
 		return -EMCXTAG;
@@ -201,92 +222,102 @@ depth_decrease:
 		depth--;
 		continue;
 	} while (depth != root);
-	return head - tag;
+	return head - tag; /* head could be 0 due to overflow, probably fine. */
 }
 
-static ssize_t nbt_add_header(u8 *restrict buf, const u8 *max,
+static ssize_t nbt_add_header(u8 *restrict buf, size_t count,
                             const char *name, enum nbt_tagid id)
 {
 	u8 *head = buf;
 	if (name) {
-		if (buf == max)
+		if (count < 3)
 			return -EFAULT;
 		*head++ = id;
+		count--;
+
 		/* This function is also used by nbt_addkey_str.
 		 * That's fine, as long as we keep name NULL. */
-		ssize_t n = nbt_addkey_str(head, max, NULL, name);
+		ssize_t n = nbt_addkey_str(head, count, NULL, name);
 		if (n < 0) return n;
-		head += n;
+		head  += n;
+		count -= n;
 	}
 	return head - buf;
 }
 
-ssize_t nbt_addkey_end(u8 *restrict buf, const u8 *max)
+ssize_t nbt_addkey_end(u8 *restrict buf, size_t count)
 {
-	if ((ssize_t)(max - buf) < 0)
+	if ((ssize_t)count < 0)
 		return -EINVAL;
-	if (max == buf)
+	if (!count)
 		return -EFAULT;
 	*buf = NBT_END;
 	return 1;
 }
 
-static ssize_t nbt_addkey_int(u8 *restrict buf, const u8 *max,
+static ssize_t nbt_addkey_int(u8 *restrict buf, size_t count,
 		const char *name, u64 val, enum nbt_tagid id)
 {
-	if ((ssize_t)(max - buf) < 0)
+	if ((ssize_t)count < 0)
 		return -EINVAL;
 	if ((unsigned)id >= PRIMITIVES)
 		return -EINVAL;
+	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
+		return -EINVAL;
 	u8 *head = buf;
 
-	ssize_t n = nbt_add_header(buf, max, name, id);
+	ssize_t n = nbt_add_header(buf, count, name, id);
 	if (n < 0) return n;
-	head += n;
+	head  += n;
+	count -= n;
 
-	if (head + nbt_primitive_size[id] > max)
+	if (count < nbt_primitive_size[id])
 		return -EFAULT;
 
 	switch (id) {
 	case NBT_S8:
 		*head++ = val;
+		count--;
 		break;
 	case NBT_S16:
 		nbt_unaligned_write16(head, val);
-		head += 2;
+		head  += 2;
+		count -= 2;
 		break;
 	case NBT_S32:
 		nbt_unaligned_write32(head, val);
-		head += 4;
+		head  += 4;
+		count -= 4;
 		break;
 	case NBT_S64:
 		nbt_unaligned_write64(head, val);
-		head += 8;
+		head  += 8;
+		count -= 8;
 		break;
 	default:
 		return -EINVAL;
 	}
-	return head - buf;
+	return head - buf; /* head could be 0 due to overflow, probably fine. */
 }
-ssize_t nbt_addkey_s8(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_s8(u8 *restrict buf, size_t count,
 		const char *name, s8 val)
 {
-	return nbt_addkey_int(buf, max, name, val, NBT_S8);
+	return nbt_addkey_int(buf, count, name, val, NBT_S8);
 }
-ssize_t nbt_addkey_s16(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_s16(u8 *restrict buf, size_t count,
 		const char *name, s16 val)
 {
-	return nbt_addkey_int(buf, max, name, val, NBT_S16);
+	return nbt_addkey_int(buf, count, name, val, NBT_S16);
 }
-ssize_t nbt_addkey_s32(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_s32(u8 *restrict buf, size_t count,
 		const char *name, s32 val)
 {
-	return nbt_addkey_int(buf, max, name, val, NBT_S32);
+	return nbt_addkey_int(buf, count, name, val, NBT_S32);
 }
-ssize_t nbt_addkey_s64(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_s64(u8 *restrict buf, size_t count,
 		const char *name, s64 val)
 {
-	return nbt_addkey_int(buf, max, name, val, NBT_S64);
+	return nbt_addkey_int(buf, count, name, val, NBT_S64);
 }
 
 union nbt_float {
@@ -295,81 +326,94 @@ union nbt_float {
 	f32 as_f32;
 	f64 as_f64;
 };
-static ssize_t nbt_addkey_float(u8 *restrict buf, const u8 *max,
+static ssize_t nbt_addkey_float(u8 *restrict buf, size_t count,
 		const char *name, union nbt_float val, enum nbt_tagid id)
 {
 	if ((unsigned)id >= PRIMITIVES)
 		return -EINVAL;
-	if ((ssize_t)(max - buf) < 0)
+	if ((ssize_t)count < 0)
+		return -EINVAL;
+	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
 		return -EINVAL;
 	u8 *head = buf;
 
-	ssize_t n = nbt_add_header(buf, max, name, id);
+	ssize_t n = nbt_add_header(buf, count, name, id);
 	if (n < 0) return n;
-	head += n;
+	head  += n;
+	count -= n;
 
-	if (head + nbt_primitive_size[id] > max)
+	if (count < nbt_primitive_size[id])
 		return -EFAULT;
 
 	switch (id) {
 	case NBT_F32:
 		nbt_unaligned_write32(head, val.as_u32);
-		head += 4;
+		head  += 4;
+		count -= 4;
 		break;
 	case NBT_F64:
 		nbt_unaligned_write64(head, val.as_u64);
-		head += 8;
+		head  += 8;
+		count -= 8;
 		break;
 	default:
 		return -EINVAL;
 	}
-	return head - buf;
+	return head - buf; /* head could be 0 due to overflow, probably fine. */
 }
-ssize_t nbt_addkey_f32(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_f32(u8 *restrict buf, size_t count,
 		const char *name, float val)
 {
-	return nbt_addkey_float(buf, max, name,
+	return nbt_addkey_float(buf, count, name,
 			(union nbt_float){.as_f32 = val}, NBT_F32);
 }
-ssize_t nbt_addkey_f64(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_f64(u8 *restrict buf, size_t count,
 		const char *name, double val)
 {
-	return nbt_addkey_float(buf, max, name,
+	return nbt_addkey_float(buf, count, name,
 			(union nbt_float){.as_f64 = val}, NBT_F64);
 }
 
-static ssize_t nbt_addkey_arr(u8 *restrict buf, const u8 *max,
+static ssize_t nbt_addkey_arr(u8 *restrict buf, size_t count,
 		const char *name, const void *dat, s32 len, enum nbt_tagid id)
 {
 	if (id != NBT_ARR_S8 && id != NBT_ARR_S32 && id != NBT_ARR_S64)
 		return -EINVAL;
-	if ((ssize_t)(max - buf) < 0)
+	if ((ssize_t)count < 0)
+		return -EINVAL;
+	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
 		return -EINVAL;
 	if (len < 0)
 		return -EINVAL;
 	u8 *head = buf;
 
-	ssize_t n = nbt_add_header(buf, max, name, id);
+	ssize_t n = nbt_add_header(buf, count, name, id);
 	if (n < 0) return n;
-	head += n;
+	head  += n;
+	count -= n;
 
 	int membsize = nbt_primitive_size[id];
 	size_t size = len * membsize;
-	if (head+4+size > max)
+	if (count < 4+size)
 		return -EFAULT;
 	if (nbt_platform != SHOULD_BSWAP) {
 		unaligned_write32(head, len);
-		head += 4;
+		head  += 4;
+		count -= 4;
 		memcpy(head, dat, size);
-		head += size;
+		head  += size;
+		count -= size;
+		/* head could be 0 due to overflow, probably fine. */
 		return head - buf;
 	}
 	unaligned_bswap_write32(head, len);
-	head += 4;
+	head  += 4;
+	count -= 4;
 	switch (membsize) {
 	case 1:
 		memcpy(head, dat, size);
-		head += size;
+		head  += size;
+		count -= size;
 		break;
 	case 4:
 		while (len--) {
@@ -377,6 +421,7 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, const u8 *max,
 			head += 4;
 			dat  += 4;
 		}
+		count -= size;
 		break;
 	case 8:
 		while (len--) {
@@ -384,87 +429,94 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, const u8 *max,
 			head += 8;
 			dat  += 8;
 		}
+		count -= size;
 		break;
 	}
-	return head - buf;
+	return head - buf; /* head could be 0 due to overflow, probably fine. */
 }
-ssize_t nbt_addkey_arr_s8(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_arr_s8(u8 *restrict buf, size_t count,
 		const char *name, const s8 *dat, s32 len)
 {
-	return nbt_addkey_arr(buf, max, name, dat, len, NBT_ARR_S8);
+	return nbt_addkey_arr(buf, count, name, dat, len, NBT_ARR_S8);
 }
-ssize_t nbt_addkey_arr_s32(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_arr_s32(u8 *restrict buf, size_t count,
 		const char *name, const s32 *dat, s32 len)
 {
-	return nbt_addkey_arr(buf, max, name, dat, len, NBT_ARR_S32);
+	return nbt_addkey_arr(buf, count, name, dat, len, NBT_ARR_S32);
 }
-ssize_t nbt_addkey_arr_s64(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_arr_s64(u8 *restrict buf, size_t count,
 		const char *name, const s64 *dat, s32 len)
 {
-	return nbt_addkey_arr(buf, max, name, dat, len, NBT_ARR_S64);
+	return nbt_addkey_arr(buf, count, name, dat, len, NBT_ARR_S64);
 }
 
-ssize_t nbt_addkey_str(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_str(u8 *restrict buf, size_t count,
 	const char *name, const char *str)
 {
-	if ((ssize_t)(max - buf) < 0)
+	if ((ssize_t)count < 0)
+		return -EINVAL;
+	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
 		return -EINVAL;
 	u8 *head = buf;
 	ssize_t n;
 
-	n = nbt_add_header(buf, max, name, NBT_STR);
+	n = nbt_add_header(buf, count, name, NBT_STR);
 	if (n < 0) return n;
 	head += n;
 
-	u8 *shead = head+2;
-	if (shead > max)
+	if (count < 2)
 		return -EFAULT;
-	u8 *smax = shead + min(0xFFFF, max-shead);
+	u8 *shead = head+2;
+	count -= 2;
+	size_t scount = min(0xFFFF, count);
+	bool fault = scount == count;
 
-	while (*str) {
-		if (unlikely(shead >= smax)) {
-			return max == smax ? -EFAULT : -EOVERFLOW;
-		}
+	while (*str && scount--)
 		*shead++ = *str++;
-	}
+	if (*str)
+		return fault ? -EFAULT : -EOVERFLOW;
 	nbt_unaligned_write16(head, shead-head-2);
-	head = shead;
-	return head - buf;
+	head  = shead;
+	count = scount;
+	return head - buf; /* head could be 0 due to overflow, probably fine. */
 }
 
-ssize_t nbt_addkey_list(u8 *restrict buf, const u8 *max,
+ssize_t nbt_addkey_list(u8 *restrict buf, size_t count,
 	const char *name, enum nbt_tagid id, s32 len)
 {
 	if (0 > id || id >= sizeof(nbt_primitive_size))
 		return -EINVAL;
-	if ((ssize_t)(max - buf) < 0)
+	if ((ssize_t)count < 0)
 		return -EINVAL;
 	if (len < 0)
 		return -EINVAL;
 	u8 *head = buf;
 
-	ssize_t n = nbt_add_header(buf, max, name, NBT_LIST);
+	ssize_t n = nbt_add_header(buf, count, name, NBT_LIST);
 	if (n < 0) return n;
-	head += n;
+	head  += n;
+	count -= n;
 
-	if (head+5 > max)
+	if (count < 5)
 		return -EFAULT;
 	*head++ = id;
 	nbt_unaligned_write32(head, len);
-	head += 4;
-	return head - buf;
+	head  += 4;
+	count -= 5;
+	return head - buf; /* head could be 0 due to overflow, probably fine. */
 }
 
-ssize_t nbt_addkey_compound(u8 *restrict buf, const u8 *max, const char *name)
+ssize_t nbt_addkey_compound(u8 *restrict buf, size_t count, const char *name)
 {
-	if ((ssize_t)(max - buf) < 0)
+	if ((ssize_t)count < 0)
 		return -EINVAL;
 	u8 *head = buf;
 
-	ssize_t n = nbt_add_header(buf, max, name, NBT_COMPOUND);
+	ssize_t n = nbt_add_header(buf, count, name, NBT_COMPOUND);
 	if (n < 0) return n;
-	head += n;
-	return head - buf;
+	head  += n;
+	count -= n;
+	return head - buf; /* head could be 0 due to overflow, probably fine. */
 }
 
 int nbt_tagnamecmp(const u8 *tag, const char *str)

@@ -6,7 +6,7 @@
 #include <libmcx/nbt.h>
 
 static u8 nbtdat[0x1000];
-static u8 *nbtdatmax = nbtdat + sizeof(nbtdat);
+static const size_t nbtdatmax = sizeof(nbtdat);
 static struct nbt_cache cache;
 
 static inline ssize_t t(ssize_t n)
@@ -18,74 +18,70 @@ static inline ssize_t t(ssize_t n)
 
 static int nbt_taglen_list_of_lists(void)
 {
-	u8 *buf = nbtdat;
-	buf += t(nbt_addkey_list(buf, nbtdatmax, "list", NBT_LIST, 3));
-	buf += t(nbt_addkey_list(buf, nbtdatmax, NULL, NBT_COMPOUND, 1));
-	buf += t(nbt_addkey_str(buf, nbtdatmax, "Hi!", "sloink"));
-	buf += t(nbt_addkey_str(buf, nbtdatmax, "Hi2!", "sloink2"));
-	buf += t(nbt_addkey_end(buf, nbtdatmax));
-	buf += t(nbt_addkey_list(buf, nbtdatmax, NULL, NBT_STR, 4));
-	buf += t(nbt_addkey_str(buf, nbtdatmax, NULL, "World"));
-	buf += t(nbt_addkey_str(buf, nbtdatmax, NULL, "Hello"));
-	buf += t(nbt_addkey_str(buf, nbtdatmax, NULL, "Haha"));
-	buf += t(nbt_addkey_str(buf, nbtdatmax, NULL, "UwU"));
-	buf += t(nbt_addkey_list(buf, nbtdatmax, NULL, NBT_F64, 1));
-	buf += t(nbt_addkey_f64(buf, nbtdatmax, NULL, 0.5f));
+	size_t n = 0;
+	n += t(nbt_addkey_list(nbtdat+n, nbtdatmax-n, "list", NBT_LIST, 3));
+	n += t(nbt_addkey_list(nbtdat+n, nbtdatmax-n, NULL, NBT_COMPOUND, 1));
+	n += t(nbt_addkey_str(nbtdat+n, nbtdatmax-n, "Hi!", "sloink"));
+	n += t(nbt_addkey_str(nbtdat+n, nbtdatmax-n, "Hi2!", "sloink2"));
+	n += t(nbt_addkey_end(nbtdat+n, nbtdatmax-n));
+	n += t(nbt_addkey_list(nbtdat+n, nbtdatmax-n, NULL, NBT_STR, 4));
+	n += t(nbt_addkey_str(nbtdat+n, nbtdatmax-n, NULL, "World"));
+	n += t(nbt_addkey_str(nbtdat+n, nbtdatmax-n, NULL, "Hello"));
+	n += t(nbt_addkey_str(nbtdat+n, nbtdatmax-n, NULL, "Haha"));
+	n += t(nbt_addkey_str(nbtdat+n, nbtdatmax-n, NULL, "UwU"));
+	n += t(nbt_addkey_list(nbtdat+n, nbtdatmax-n, NULL, NBT_F64, 1));
+	n += t(nbt_addkey_f64(nbtdat+n, nbtdatmax-n, NULL, 0.5f));
 
-	ssize_t expected = buf - nbtdat;
-	ssize_t acquired = nbt_taglen(nbtdat, expected, 0, &cache);
-	if (acquired < 0)
-		testmsg("%s\n", mcx_strerror(-acquired));
-	if (acquired != expected)
+	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
+	if (result < 0)
+		testmsg("%s\n", mcx_strerror(-result));
+	if (result != n)
 		testmsg("expected: %lld, acquired: %lld\n",
-			(llong)expected, (llong)acquired);
-	return !(acquired == expected);
+			(llong)n, (llong)result);
+	return !(result == n);
 }
 test_register(nbt_taglen_list_of_lists);
 
 static int nbt_taglen_value(void)
 {
-	u8 *buf = nbtdat;
-	buf += t(nbt_addkey_s32(buf, nbtdatmax, "value", 0x50505050));
-	ssize_t expected = buf - nbtdat;
-	ssize_t acquired = nbt_taglen(nbtdat, expected, 0, &cache);
-	if (acquired < 0)
-		testmsg("%s\n", mcx_strerror(-acquired));
-	if (acquired != expected)
+	size_t n = 0;
+	n += t(nbt_addkey_s32(nbtdat+n, nbtdatmax-n, "value", 0x50505050));
+	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
+	if (result < 0)
+		testmsg("%s\n", mcx_strerror(-result));
+	if (result != n)
 		testmsg("expected: %lld, acquired: %lld\n",
-			(llong)expected, (llong)acquired);
-	return !(acquired == expected);
+			(llong)n, (llong)result);
+	return !(result == n);
 }
 test_register(nbt_taglen_value);
 
 static int nbt_taglen_array(void)
 {
 	s32 arr[32] = {0x50505050, 0x50505050, 0x50505050, 0, 0, /* ... */ };
-	u8 *buf = nbtdat;
-	buf += t(nbt_addkey_arr_s32(buf, nbtdatmax, "array", arr, 32));
-	ssize_t expected = buf - nbtdat;
-	ssize_t acquired = nbt_taglen(nbtdat, expected, 0, &cache);
-	if (acquired < 0)
-		testmsg("%s\n", mcx_strerror(-acquired));
-	if (acquired != expected)
+	size_t n = 0;
+	n += t(nbt_addkey_arr_s32(nbtdat+n, nbtdatmax-n, "array", arr, 32));
+	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
+	if (result < 0)
+		testmsg("%s\n", mcx_strerror(-result));
+	if (result != n)
 		testmsg("expected: %lld, acquired: %lld\n",
-			(llong)expected, (llong)acquired);
-	return !(acquired == expected);
+			(llong)n, (llong)result);
+	return !(result == n);
 }
 test_register(nbt_taglen_array);
 
 static int nbt_taglen_compound(void)
 {
-	u8 *buf = nbtdat;
-	buf += t(nbt_addkey_compound(buf, nbtdatmax, "root"));
-	buf += t(nbt_addkey_end(buf, nbtdatmax));
-	ssize_t expected = buf - nbtdat;
-	ssize_t acquired = nbt_taglen(nbtdat, expected, 0, &cache);
-	if (acquired < 0)
-		testmsg("%s\n", mcx_strerror(-acquired));
-	if (acquired != expected)
+	size_t n = 0;
+	n += t(nbt_addkey_compound(nbtdat+n, nbtdatmax-n, "root"));
+	n += t(nbt_addkey_end(nbtdat+n, nbtdatmax-n));
+	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
+	if (result < 0)
+		testmsg("%s\n", mcx_strerror(-result));
+	if (result != n)
 		testmsg("expected: %lld, acquired: %lld\n",
-			(llong)expected, (llong)acquired);
-	return !(acquired == expected);
+			(llong)result, (llong)n);
+	return !(result == n);
 }
 test_register(nbt_taglen_compound);

@@ -45,42 +45,42 @@ extern "C" {
 ssize_t nbt_taglen(const uint8_t *restrict tag, size_t maxlen, int root,
 	struct nbt_cache *restrict cache);
 
-ssize_t nbt_addkey_end(uint8_t *restrict buf, const uint8_t *max);
+ssize_t nbt_addkey_end(uint8_t *restrict buf, size_t size);
 
-ssize_t nbt_addkey_s8(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_s8(uint8_t *restrict buf, size_t size,
 	const char *name, int8_t val);
 
-ssize_t nbt_addkey_s16(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_s16(uint8_t *restrict buf, size_t size,
 	const char *name, int16_t val);
 
-ssize_t nbt_addkey_s32(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_s32(uint8_t *restrict buf, size_t size,
 	const char *name, int32_t val);
 
-ssize_t nbt_addkey_s64(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_s64(uint8_t *restrict buf, size_t size,
 	const char *name, int64_t val);
 
-ssize_t nbt_addkey_f32(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_f32(uint8_t *restrict buf, size_t size,
 	const char *name, float val);
 
-ssize_t nbt_addkey_f64(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_f64(uint8_t *restrict buf, size_t size,
 	const char *name, double val);
 
-ssize_t nbt_addkey_arr_s8(uint8_t *restrict buf, const uint8_t *max,
-	const char *name, const int8_t *dat, int32_t len);
+ssize_t nbt_addkey_arr_s8(uint8_t *restrict buf, size_t size,
+	const char *name, const int8_t *dat, int32_t length);
 
-ssize_t nbt_addkey_arr_s32(uint8_t *restrict buf, const uint8_t *max,
-	const char *name, const int32_t *dat, int32_t len);
+ssize_t nbt_addkey_arr_s32(uint8_t *restrict buf, size_t size,
+	const char *name, const int32_t *dat, int32_t length);
 
-ssize_t nbt_addkey_arr_s64(uint8_t *restrict buf, const uint8_t *max,
-	const char *name, const int64_t *dat, int32_t len);
+ssize_t nbt_addkey_arr_s64(uint8_t *restrict buf, size_t size,
+	const char *name, const int64_t *dat, int32_t length);
 
-ssize_t nbt_addkey_str(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_str(uint8_t *restrict buf, size_t size,
 	const char *name, const char *str);
 
-ssize_t nbt_addkey_list(uint8_t *restrict buf, const uint8_t *max,
-	const char *name, enum nbt_tagid id, int32_t len);
+ssize_t nbt_addkey_list(uint8_t *restrict buf, size_t size,
+	const char *name, enum nbt_tagid id, int32_t length);
 
-ssize_t nbt_addkey_compound(uint8_t *restrict buf, const uint8_t *max,
+ssize_t nbt_addkey_compound(uint8_t *restrict buf, size_t size,
 	const char *name);
 
 int nbt_tagnamecmp(const uint8_t *tag, const char *str);

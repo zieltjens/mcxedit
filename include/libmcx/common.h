@@ -41,8 +41,10 @@ struct mcx;
 
 #define lengthof(symbol) (sizeof(symbol) / sizeof(*symbol))
 
-#define unlikely(x) __builtin_expect(!!(x), 0)
-#define   likely(x) __builtin_expect(!!(x), 1)
+#define unlikely(x)                __builtin_expect(!!(x), 0)
+#define   likely(x)                __builtin_expect(!!(x), 1)
+#define add_overflow(x, y, z)      __builtin_add_overflow(x, y, z)
+#define add_overflow_p(x, y, expr) __builtin_add_overflow_p(x, y, expr)
 
 #define min(_x, _y) __extension__ ({ \
 	__auto_type x = _x; \

@@ -17,55 +17,59 @@ libmcx
 .B #include <stdint.h>
 .B #include <sys/types.h>
 .P
-.BI "ssize_t nbt_addkey_end(uint8_t *" buf ", uint8_t *" max );
+.BI "ssize_t nbt_addkey_end(uint8_t *" buf ", size_t " size );
 .P
-.BI "ssize_t nbt_addkey_s8(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_s8(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", int8_t " value );
 .P
-.BI "ssize_t nbt_addkey_s16(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_s16(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", int16_t " value );
 .P
-.BI "ssize_t nbt_addkey_s32(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_s32(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", int32_t " value );
 .P
-.BI "ssize_t nbt_addkey_s64(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_s64(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", int64_t " value );
 .P
-.BI "ssize_t nbt_addkey_f32(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_f32(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", float " value );
 .P
-.BI "ssize_t nbt_addkey_f64(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_f64(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", double " value );
 .P
-.BI "ssize_t nbt_addkey_arr_s8(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_arr_s8(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", const int8_t *" data ,
 .BI "                            int32_t " length );
 .P
-.BI "ssize_t nbt_addkey_arr_s32(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_arr_s32(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", const int32_t *" data ,
 .BI "                            int32_t " length );
 .P
-.BI "ssize_t nbt_addkey_arr_s64(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_arr_s64(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", const int64_t *" data ,
 .BI "                            int32_t " length );
 .P
-.BI "ssize_t nbt_addkey_str(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_str(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", const char *" value );
 .P
-.BI "ssize_t nbt_addkey_list(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_list(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name ", enum nbt_tagid " id ,
 .BI "                            int32_t " length );
 .P
-.BI "ssize_t nbt_addkey_compound(uint8_t *" buf ", uint8_t *" max ,
+.BI "ssize_t nbt_addkey_compound(uint8_t *" buf ", size_t " size ,
 .BI "                            const char *" name );
 
 .SH DESCRIPTION
-Creates the specified NBT (or a category of NBT).
+Creates the specified NBT object.
 .P
 .I buf
-is the location at which this tag will be written, with
-.I max
-being the (exclusive) upper limit.
+is the location at which this tag will be written, with a maximum capacity for
+.IR size " bytes."
+.P
+.I size
+refers to the size of
+.IR buf " in bytes, and may not exceed "
+.BR SSIZE_MAX .
 .P
 .I name
 is used to provide tags with their name.
@@ -105,7 +109,7 @@ The error string should be extracted using
 .RB "Note: the tag may still have been written partially except for " EINVAL .
 .TP
 .B EFAULT
-.RI "Write would exceed " max .
+.RI "Write would exceed " size .
 .TP
 .B EINVAL
 The provided arguments are invalid.
@@ -129,7 +133,7 @@ All examples use the following definitions:
 #include <sys/types.h>
 
 uint8_t nbtdat[0x1000]; /* 4KiB ought to be enough. */
-uint8_t *nbtdatmax = nbtdat + sizeof(nbtdat);
+size_t  nbtdatmax = sizeof(nbtdat);
 
 [[noreturn]] void addkey_error(int e)
 {
@@ -146,51 +150,40 @@ rather than tell people to not handle errors.
 
 .SS Creating a list containing strings
 .EX
-ssize_t n;
-uint8_t *buf = nbtdat;
+ssize_t n = 0;
 
-n = nbt_addkey_list(buf, nbtdatmax, "list", NBT_STR, 3);
+n = nbt_addkey_list(nbtdat+n, nbtdatmax-n, "list", NBT_STR, 3);
 if (n < 0) addkey_error(-n);
-buf += n;
 
-n = nbt_addkey_str(buf, nbtdatmax, NULL, "foo");
+n = nbt_addkey_str(nbtdat+n, nbtdatmax-n, NULL, "foo");
 if (n < 0) addkey_error(-n);
-buf += n;
 
-n = nbt_addkey_str(buf, nbtdatmax, NULL, "bar");
+n = nbt_addkey_str(nbtdat+n, nbtdatmax-n, NULL, "bar");
 if (n < 0) addkey_error(-n);
-buf += n;
 
-n = nbt_addkey_str(buf, nbtdatmax, NULL, "baz");
+n = nbt_addkey_str(nbtdat+n, nbtdatmax-n, NULL, "baz");
 if (n < 0) addkey_error(-n);
-buf += n;
 .EE
 
 .SS Creating a compound
 .EX
-ssize_t n;
-uint8_t *buf = nbtdat;
+ssize_t n = 0;
 
-n = nbt_addkey_compound(buf, nbtdatmax, "");
+n = nbt_addkey_compound(nbtdat+n, nbtdatmax-n, "");
 if (n < 0) addkey_error(-n);
-buf += n;
 
-n = nbt_addkey_str(buf, nbtdatmax, "some string", "foo");
+n = nbt_addkey_str(nbtdat+n, nbtdatmax-n, "some string", "foo");
 if (n < 0) addkey_error(-n);
-buf += n;
 
-n = nbt_addkey_s64(buf, nbtdatmax, "64-bit int", 0x5050505050505050);
+n = nbt_addkey_s64(nbtdat+n, nbtdatmax-n, "64-bit int", 0x5050505050505050);
 if (n < 0) addkey_error(-n);
-buf += n;
 
 int8_t arr[] = "Some long string that exceeds 0xFFFF, let's just pretend...";
-n = nbt_addkey_arr_s8(buf, nbtdatmax, "long-string", arr, sizeof(arr));
+n = nbt_addkey_arr_s8(nbtdat+n, nbtdatmax-n, "long-string", arr, sizeof(arr));
 if (n < 0) addkey_error(-n);
-buf += n;
 
-n = nbt_addkey_end(buf, nbtdatmax);
+n = nbt_addkey_end(nbtdat+n, nbtdatmax-n);
 if (n < 0) addkey_error(-n);
-buf += n;
 .EE
 
 .SH SEE ALSO
