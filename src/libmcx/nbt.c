@@ -364,6 +364,7 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, const u8 *max,
 		head += size;
 		return head - buf;
 	}
+	unaligned_bswap_write32(head, len);
 	head += 4;
 	switch (membsize) {
 	case 1:
