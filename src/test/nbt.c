@@ -16,7 +16,7 @@ static inline ssize_t t(ssize_t n)
 	return n;
 }
 
-static int _nbt_taglen_list_of_lists(void)
+static int nbt_taglen_list_of_lists(void)
 {
 	size_t n = 0;
 	n += t(nbt_addkey_list(nbtdat+n, nbtdatmax-n, "list", NBT_LIST, 3));
@@ -33,91 +33,58 @@ static int _nbt_taglen_list_of_lists(void)
 	n += t(nbt_addkey_f64(nbtdat+n, nbtdatmax-n, NULL, 0.5f));
 
 	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
-	if (result < 0)
-		testmsg("%s\n", mcx_strerror(-result));
-	if (result != n)
+	if (result != n) {
 		testmsg("expected: %lld, acquired: %lld\n",
 			(llong)n, (llong)result);
-	return !(result == n);
+		return result;
+	}
+	return 0;
 }
-static int nbt_taglen_list_of_lists(void)
-{
-	int res = 0;
-	nbt_platform = NBT_JAVA;
-	testlog((res |= _nbt_taglen_list_of_lists()), "Java\n");
-	nbt_platform = NBT_BEDROCK;
-	testlog((res |= _nbt_taglen_list_of_lists()), "Bedrock\n");
-	return res;
-}
-test_register(nbt_taglen_list_of_lists);
+nbt_test_register(nbt_taglen_list_of_lists);
 
-static int _nbt_taglen_value(void)
+static int nbt_taglen_value(void)
 {
 	size_t n = 0;
 	n += t(nbt_addkey_s32(nbtdat+n, nbtdatmax-n, "value", 0x50505050));
+
 	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
-	if (result < 0)
-		testmsg("%s\n", mcx_strerror(-result));
-	if (result != n)
+	if (result != n) {
 		testmsg("expected: %lld, acquired: %lld\n",
 			(llong)n, (llong)result);
-	return !(result == n);
+		return result;
+	}
+	return 0;
 }
-static int nbt_taglen_value(void)
-{
-	int res = 0;
-	nbt_platform = NBT_JAVA;
-	testlog((res |= _nbt_taglen_value()), "Java\n");
-	nbt_platform = NBT_BEDROCK;
-	testlog((res |= _nbt_taglen_value()), "Bedrock\n");
-	return res;
-}
-test_register(nbt_taglen_value);
+nbt_test_register(nbt_taglen_value);
 
-static int _nbt_taglen_array(void)
+static int nbt_taglen_array(void)
 {
 	s32 arr[32] = {0x50505050, 0x50505050, 0x50505050, 0, 0, /* ... */ };
 	size_t n = 0;
 	n += t(nbt_addkey_arr_s32(nbtdat+n, nbtdatmax-n, "array", arr, 32));
+
 	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
-	if (result < 0)
-		testmsg("%s\n", mcx_strerror(-result));
-	if (result != n)
+	if (result != n) {
 		testmsg("expected: %lld, acquired: %lld\n",
 			(llong)n, (llong)result);
-	return !(result == n);
+		return result;
+	}
+	return 0;
 }
-static int nbt_taglen_array(void)
-{
-	int res = 0;
-	nbt_platform = NBT_JAVA;
-	testlog((res |= _nbt_taglen_array()), "Java\n");
-	nbt_platform = NBT_BEDROCK;
-	testlog((res |= _nbt_taglen_array()), "Bedrock\n");
-	return res;
-}
-test_register(nbt_taglen_array);
+nbt_test_register(nbt_taglen_array);
 
-static int _nbt_taglen_compound(void)
+static int nbt_taglen_compound(void)
 {
 	size_t n = 0;
 	n += t(nbt_addkey_compound(nbtdat+n, nbtdatmax-n, "root"));
 	n += t(nbt_addkey_end(nbtdat+n, nbtdatmax-n));
+
 	ssize_t result = nbt_taglen(nbtdat, n, 0, &cache);
-	if (result < 0)
-		testmsg("%s\n", mcx_strerror(-result));
-	if (result != n)
+	if (result != n) {
 		testmsg("expected: %lld, acquired: %lld\n",
-			(llong)result, (llong)n);
-	return !(result == n);
+			(llong)n, (llong)result);
+		return result;
+	}
+	return 0;
 }
-static int nbt_taglen_compound(void)
-{
-	int res = 0;
-	nbt_platform = NBT_JAVA;
-	testlog((res |= _nbt_taglen_compound()), "Java\n");
-	nbt_platform = NBT_BEDROCK;
-	testlog((res |= _nbt_taglen_compound()), "Bedrock\n");
-	return res;
-}
-test_register(nbt_taglen_compound);
+nbt_test_register(nbt_taglen_compound);
