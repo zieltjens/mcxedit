@@ -6,6 +6,7 @@
 #include <libmcx/common.h>
 #include <libmcx/error.h>
 #include <libmcx/nbt.h>
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 #include <sys/types.h>
@@ -42,6 +43,19 @@ static const u8 nbt_primitive_size[] = {
 	[NBT_ARR_S32]  = 4,
 	[NBT_ARR_S64]  = 8,
 };
+
+MCX_CONST
+static bool is_valid_buf(const void *ptr, size_t n)
+{
+	if (n > SSIZE_MAX)
+		return false;
+
+	/* maxlen=0 shouldn't mean that the arguments are invalid.
+	 * Just error out when we try to use it. */
+	if (n && add_overflow_p((uintptr_t)ptr, n-1, (uintptr_t)0))
+		return false;
+	return true;
+}
 
 static inline __maybe_unused u16 nbt_unaligned_read16(const u8 *buf)
 {
@@ -116,9 +130,9 @@ static ssize_t nbt_poparray(const u8 *buf, size_t maxlen,
 ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 	struct nbt_cache *restrict cache)
 {
-	if (0 > root || root >= NBT_NEST_MAX)
+	if (!is_valid_buf(tag, maxlen))
 		return -EINVAL;
-	if ((ssize_t)maxlen < 0)
+	if ((unsigned)root >= NBT_NEST_MAX)
 		return -EINVAL;
 
 	/* This ensures we're working with a clean cache.
@@ -130,11 +144,6 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 	ssize_t size;
 	enum nbt_tagid id;
 	const u8 *head = tag;
-
-	/* maxlen=0 shouldn't mean that the arguments are invalid.
-	 * Just error out when we try to use it. */
-	if (maxlen && add_overflow_p((uintptr_t)tag, maxlen-1, (uintptr_t)0))
-		return -EINVAL;
 
 	do {
 		if (!cache->tags[depth]) {
@@ -247,7 +256,7 @@ static ssize_t nbt_add_header(u8 *restrict buf, size_t count,
 
 ssize_t nbt_addkey_end(u8 *restrict buf, size_t count)
 {
-	if ((ssize_t)count < 0)
+	if (count > SSIZE_MAX)
 		return -EINVAL;
 	if (!count)
 		return -EFAULT;
@@ -258,11 +267,9 @@ ssize_t nbt_addkey_end(u8 *restrict buf, size_t count)
 static ssize_t nbt_addkey_int(u8 *restrict buf, size_t count,
 		const char *name, u64 val, enum nbt_tagid id)
 {
-	if ((ssize_t)count < 0)
+	if (!is_valid_buf(buf, count))
 		return -EINVAL;
 	if ((unsigned)id >= PRIMITIVES)
-		return -EINVAL;
-	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
 		return -EINVAL;
 	u8 *head = buf;
 
@@ -329,11 +336,9 @@ union nbt_float {
 static ssize_t nbt_addkey_float(u8 *restrict buf, size_t count,
 		const char *name, union nbt_float val, enum nbt_tagid id)
 {
+	if (!is_valid_buf(buf, count))
+		return -EINVAL;
 	if ((unsigned)id >= PRIMITIVES)
-		return -EINVAL;
-	if ((ssize_t)count < 0)
-		return -EINVAL;
-	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
 		return -EINVAL;
 	u8 *head = buf;
 
@@ -377,13 +382,11 @@ ssize_t nbt_addkey_f64(u8 *restrict buf, size_t count,
 static ssize_t nbt_addkey_arr(u8 *restrict buf, size_t count,
 		const char *name, const void *dat, s32 len, enum nbt_tagid id)
 {
-	if (id != NBT_ARR_S8 && id != NBT_ARR_S32 && id != NBT_ARR_S64)
-		return -EINVAL;
-	if ((ssize_t)count < 0)
-		return -EINVAL;
-	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
+	if (!is_valid_buf(buf, count))
 		return -EINVAL;
 	if (len < 0)
+		return -EINVAL;
+	if (id != NBT_ARR_S8 && id != NBT_ARR_S32 && id != NBT_ARR_S64)
 		return -EINVAL;
 	u8 *head = buf;
 
@@ -453,9 +456,7 @@ ssize_t nbt_addkey_arr_s64(u8 *restrict buf, size_t count,
 ssize_t nbt_addkey_str(u8 *restrict buf, size_t count,
 	const char *name, const char *str)
 {
-	if ((ssize_t)count < 0)
-		return -EINVAL;
-	if (count && add_overflow_p((uintptr_t)buf, count-1, (uintptr_t)0))
+	if (!is_valid_buf(buf, count))
 		return -EINVAL;
 	u8 *head = buf;
 	ssize_t n;
@@ -484,9 +485,9 @@ ssize_t nbt_addkey_str(u8 *restrict buf, size_t count,
 ssize_t nbt_addkey_list(u8 *restrict buf, size_t count,
 	const char *name, enum nbt_tagid id, s32 len)
 {
-	if (0 > id || id >= sizeof(nbt_primitive_size))
+	if (!is_valid_buf(buf, count))
 		return -EINVAL;
-	if ((ssize_t)count < 0)
+	if ((unsigned)id >= sizeof(nbt_primitive_size))
 		return -EINVAL;
 	if (len < 0)
 		return -EINVAL;
@@ -508,7 +509,7 @@ ssize_t nbt_addkey_list(u8 *restrict buf, size_t count,
 
 ssize_t nbt_addkey_compound(u8 *restrict buf, size_t count, const char *name)
 {
-	if ((ssize_t)count < 0)
+	if (!is_valid_buf(buf, count))
 		return -EINVAL;
 	u8 *head = buf;
 
