@@ -120,6 +120,77 @@ static ssize_t nbt_poparray(const u8 *buf, size_t maxlen,
 	return v;
 }
 
+static ssize_t nbt_poptag(const u8 *restrict tag, size_t maxlen,
+	int *depth, struct nbt_cache *restrict cache, enum nbt_tagid id)
+{
+	const u8 *head = tag;
+
+	s32 n;
+	ssize_t size;
+	switch (id) {
+	case NBT_S8:
+	case NBT_S16:
+	case NBT_S32:
+	case NBT_S64:
+	case NBT_F32:
+	case NBT_F64:
+		size = nbt_primitive_size[id];
+		if (maxlen < size)
+			return -EFAULT;
+		head   += size;
+		maxlen -= size;
+		goto next;
+	case NBT_STR:
+		size = nbt_popstring(head, maxlen);
+		if (size < 0) return size;
+		head   += size;
+		maxlen -= size;
+		goto next;
+	case NBT_COMPOUND:
+		n  = 0;
+		id = 0;
+		goto depth_increase;
+	case NBT_LIST:
+		if (maxlen < 5)
+			return -EFAULT;
+		id = *head++;
+		maxlen--;
+
+		/* NOTE: TAG_END is allowed, but has a size of 0. */
+		if (id >= PRIMITIVES) {
+			if (*depth >= NBT_NEST_MAX-1)
+				return -EMCXITER;
+			size = nbt_poparray(head, maxlen, 0, &n);
+			if (size < 0) return size;
+			head   += size;
+			maxlen -= size;
+			if (n == 0) goto next; /* Just ignore it */
+			goto depth_increase;
+		}
+		fallthrough;
+	case NBT_ARR_S8:
+	case NBT_ARR_S32:
+	case NBT_ARR_S64:
+		size = nbt_poparray(head, maxlen,
+				nbt_primitive_size[id], &n);
+		if (size < 0) return size;
+		head   += size;
+		maxlen -= size;
+		goto next;
+	case NBT_END:
+	default:
+		return -EMCXTAG;
+	}
+depth_increase:
+	(*depth)++;
+	if (*depth >= NBT_NEST_MAX)
+		return -EMCXITER;
+	cache->lens[*depth] = n;
+	cache->tags[*depth] = id;
+next:
+	return head-tag;
+}
+
 /* If (for whatever reason) cache needs to be expanded in the future,
  * here's my suggested method for doing so:
  *   Instead of the cache being 512 entries, we'll use a dynamic array of which
@@ -146,6 +217,7 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 	const u8 *head = tag;
 
 	do {
+		/* Acquire the tag */
 		if (!cache->tags[depth]) {
 			if (maxlen < 1)
 				return -EFAULT;
@@ -164,13 +236,6 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 			if (size < 0) return size;
 			head   += size;
 			maxlen -= size;
-
-			if (id < PRIMITIVES) {
-				size = nbt_primitive_size[id];
-				head   += size;
-				maxlen -= size;
-				continue;
-			}
 		} else {
 			/* Lists are a bitch to parse. */
 			if (!cache->lens[depth])
@@ -179,53 +244,10 @@ ssize_t nbt_taglen(const u8 *restrict tag, size_t maxlen, int root,
 			id = cache->tags[depth];
 		}
 
-		s32 n;
-		switch (id) {
-		case NBT_STR:
-			size = nbt_popstring(head, maxlen);
-			if (size < 0) return size;
-			head   += size;
-			maxlen -= size;
-			continue;
-		case NBT_COMPOUND:
-			n  = 0;
-			id = 0;
-			goto depth_increase;
-		case NBT_LIST:
-			if (maxlen < 5)
-				return -EFAULT;
-			id = *head++;
-			maxlen--;
-
-			/* NOTE: TAG_END is allowed, but has a size of 0. */
-			if (id >= PRIMITIVES) {
-				if (depth >= NBT_NEST_MAX-1)
-					return -EMCXITER;
-				size = nbt_poparray(head, maxlen, 0, &n);
-				if (size < 0) return size;
-				head   += size;
-				maxlen -= size;
-				if (n == 0) continue; /* Just ignore it */
-				goto depth_increase;
-			}
-			fallthrough;
-		case NBT_ARR_S8:
-		case NBT_ARR_S32:
-		case NBT_ARR_S64:
-			size = nbt_poparray(head, maxlen,
-					nbt_primitive_size[id], &n);
-			if (size < 0) return size;
-			head   += size;
-			maxlen -= size;
-			continue;
-		}
-		return -EMCXTAG;
-depth_increase:
-		depth++;
-		if (depth >= NBT_NEST_MAX)
-			return -EMCXITER;
-		cache->lens[depth] = n;
-		cache->tags[depth] = id;
+		size = nbt_poptag(head, maxlen, &depth, cache, id);
+		if (size < 0) return size;
+		head   += size;
+		maxlen -= size;
 		continue;
 depth_decrease:
 		depth--;
