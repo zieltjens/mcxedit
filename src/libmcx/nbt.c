@@ -257,7 +257,7 @@ depth_decrease:
 }
 
 static ssize_t nbt_add_header(u8 *restrict buf, size_t count,
-                            const char *name, enum nbt_tagid id)
+		const char *name, enum nbt_tagid id)
 {
 	u8 *head = buf;
 	if (name) {
