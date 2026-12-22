@@ -32,24 +32,24 @@ extern uint16_t snbt_ctype_flags[256];
  * but may be useful externally in certain circumstances.
  */
 
-#define snbt_ctype_ckmsk(c, mask) (snbt_ctype_flags[(unsigned char)(c)]&(mask))
+#define snbt_ctype_checkmask(c, mask) \
+	(snbt_ctype_flags[(unsigned char)(c)] & (mask))
 
-#define snbt_isalnum(c) 	snbt_ctype_ckmsk(c, SNBT_ISALNUM)
-#define snbt_isalpha(c) 	snbt_ctype_ckmsk(c, SNBT_ISALPHA)
+#define snbt_isalnum(c) 	snbt_ctype_checkmask(c, SNBT_ISALNUM)
+#define snbt_isalpha(c) 	snbt_ctype_checkmask(c, SNBT_ISALPHA)
 #define snbt_isascii(c) 	((unsigned char)(c) <= 0x7F)
-#define snbt_isdigit(c) 	snbt_ctype_ckmsk(c, SNBT_ISDIGIT)
-#define snbt_islower(c) 	snbt_ctype_ckmsk(c, SNBT_ISLOWER)
-#define snbt_isspace(c) 	snbt_ctype_ckmsk(c, SNBT_ISSPACE)
-#define snbt_isupper(c) 	snbt_ctype_ckmsk(c, SNBT_ISUPPER)
-#define snbt_isxdigit(c)	snbt_ctype_ckmsk(c, SNBT_ISXDIGIT)
+#define snbt_isdigit(c) 	snbt_ctype_checkmask(c, SNBT_ISDIGIT)
+#define snbt_islower(c) 	snbt_ctype_checkmask(c, SNBT_ISLOWER)
+#define snbt_isspace(c) 	snbt_ctype_checkmask(c, SNBT_ISSPACE)
+#define snbt_isupper(c) 	snbt_ctype_checkmask(c, SNBT_ISUPPER)
+#define snbt_isxdigit(c)	snbt_ctype_checkmask(c, SNBT_ISXDIGIT)
 
 /* Non-standard / SNBT-specific */
-#define snbt_isalhex(c) 	snbt_ctype_ckmsk(c, SNBT_ISALHEX)
-#define snbt_issnbtp(c) 	snbt_ctype_ckmsk(c, SNBT_ISSNBTP)
-#define snbt_issnbts(c) 	snbt_ctype_ckmsk(c, SNBT_ISSNBTS)
+#define snbt_isalhex(c) 	snbt_ctype_checkmask(c, SNBT_ISALHEX)
+#define snbt_issnbtp(c) 	snbt_ctype_checkmask(c, SNBT_ISSNBTP)
+#define snbt_issnbts(c) 	snbt_ctype_checkmask(c, SNBT_ISSNBTS)
 
-#define snbt_get_tagid(c)	(snbt_ctype_flags[(unsigned char)(c)] & 0xFF)
-#define snbt_is_tagid(c, id)	(snbt_get_tagid(c) == (enum nbt_tagid)(id))
+#define snbt_tagid_from_char(c)	snbt_ctype_checkmask(c, 0xFF)
 
 static inline unsigned char snbt_toupper(unsigned char c)
 {
