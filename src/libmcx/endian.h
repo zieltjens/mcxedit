@@ -19,17 +19,17 @@
 #error "BYTE_ORDER, BIG_ENDIAN, LITTLE_ENDIAN should all be defined or undefined."
 #endif
 #define BYTE_ORDER	__BYTE_ORDER__
-#define BIG_ENDIAN	__BYTE_ORDER__
-#define LITTLE_ENDIAN	__BYTE_ORDER__
+#define BIG_ENDIAN	__ORDER_BIG_ENDIAN__
+#define LITTLE_ENDIAN	__ORDER_LITTLE_ENDIAN__
 #endif
 
 #if BYTE_ORDER == LITTLE_ENDIAN
 #define le16_to_host(x) ((__force u16)(le16)x)
 #define le32_to_host(x) ((__force u32)(le32)x)
 #define le64_to_host(x) ((__force u64)(le64)x)
-#define host_tole16(x) ((__force le16)(u16)x)
-#define host_tole32(x) ((__force le32)(u32)x)
-#define host_tole64(x) ((__force le64)(u64)x)
+#define host_to_le16(x) ((__force le16)(u16)x)
+#define host_to_le32(x) ((__force le32)(u32)x)
+#define host_to_le64(x) ((__force le64)(u64)x)
 #define be16_to_host(x) (__builtin_bswap16((__force u16)(be16)x))
 #define be32_to_host(x) (__builtin_bswap32((__force u32)(be32)x))
 #define be64_to_host(x) (__builtin_bswap64((__force u64)(be64)x))
@@ -48,7 +48,7 @@
 #define unaligned_write_le16 unaligned_write16
 #define unaligned_write_le32 unaligned_write32
 #define unaligned_write_le64 unaligned_write64
-#elif __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#elif BYTE_ORDER == BIG_ENDIAN
 #define le16_to_host(x) (__builtin_bswap16((__force u16)(le16)x))
 #define le32_to_host(x) (__builtin_bswap32((__force u32)(le32)x))
 #define le64_to_host(x) (__builtin_bswap64((__force u64)(le64)x))
