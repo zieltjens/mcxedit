@@ -9,12 +9,14 @@
 #define U	SNBT_ISUPPER
 #define L	SNBT_ISLOWER
 #define X	SNBT_ISALHEX	/* Should only be on alphabetic hex digits */
-#define C	SNBT_ISSNBTC	/* Only "special" string characters. */
+#define P	SNBT_ISSNBTP	/* SNBT string punctuation */
 
-extern u16 snbt_ctype_flags[256] = {
+/* See ascii(7) */
+__extension__
+u16 snbt_ctype_flags[256] = {
 	['\t' ... '\r'] = S,
-	['+']           = C,
-	['-' ... '.']   = C,
+	['+']           = P,
+	['-' ... '.']   = P,
 	['0' ... '9']   = D,
 	[' ']           = S,
 	['A']           = U|X,
@@ -30,7 +32,7 @@ extern u16 snbt_ctype_flags[256] = {
 	['M' ... 'R']   = U,
 	['S']           = U   | NBT_S16,
 	['T' ... 'Z']   = U,
-	['_']           = C
+	['_']           = P,
 	['a']           = L|X,
 	['b']           = L|X | NBT_S8,
 	['c']           = L|X,
