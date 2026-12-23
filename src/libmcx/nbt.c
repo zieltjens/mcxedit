@@ -59,39 +59,39 @@ static bool is_valid_buf(const void *ptr, size_t n)
 
 static inline __maybe_unused u16 nbt_unaligned_read16(const u8 *buf)
 {
-	if (nbt_platform == SHOULD_BSWAP)
-		return unaligned_bswap_read16(buf);
-	return unaligned_read16(buf);
+	if (nbt_platform == NBT_JAVA)
+		return unaligned_read_be16(buf);
+	return unaligned_read_le16(buf);
 }
 static inline __maybe_unused u32 nbt_unaligned_read32(const u8 *buf)
 {
-	if (nbt_platform == SHOULD_BSWAP)
-		return unaligned_bswap_read32(buf);
-	return unaligned_read32(buf);
+	if (nbt_platform == NBT_JAVA)
+		return unaligned_read_be32(buf);
+	return unaligned_read_le32(buf);
 }
 static inline __maybe_unused u64 nbt_unaligned_read64(const u8 *buf)
 {
-	if (nbt_platform == SHOULD_BSWAP)
-		return unaligned_bswap_read64(buf);
-	return unaligned_read64(buf);
+	if (nbt_platform == NBT_JAVA)
+		return unaligned_read_be64(buf);
+	return unaligned_read_le64(buf);
 }
-static inline __maybe_unused size_t nbt_unaligned_write16(u8 *buf, u16 val)
+static inline __maybe_unused void nbt_unaligned_write16(u8 *buf, u16 val)
 {
-	if (nbt_platform == SHOULD_BSWAP)
-		return unaligned_bswap_write16(buf, val);
-	return unaligned_write16(buf, val);
+	if (nbt_platform == NBT_JAVA)
+		unaligned_write_be16(buf, val);
+	else unaligned_write_le16(buf, val);
 }
-static inline __maybe_unused size_t nbt_unaligned_write32(u8 *buf, u32 val)
+static inline __maybe_unused void nbt_unaligned_write32(u8 *buf, u32 val)
 {
-	if (nbt_platform == SHOULD_BSWAP)
-		return unaligned_bswap_write32(buf, val);
-	return unaligned_write32(buf, val);
+	if (nbt_platform == NBT_JAVA)
+		unaligned_write_be32(buf, val);
+	else unaligned_write_le32(buf, val);
 }
-static inline __maybe_unused size_t nbt_unaligned_write64(u8 *buf, u64 val)
+static inline __maybe_unused void nbt_unaligned_write64(u8 *buf, u64 val)
 {
-	if (nbt_platform == SHOULD_BSWAP)
-		return unaligned_bswap_write64(buf, val);
-	return unaligned_write64(buf, val);
+	if (nbt_platform == NBT_JAVA)
+		unaligned_write_be64(buf, val);
+	else unaligned_write_le64(buf, val);
 }
 
 static ssize_t nbt_popstring(const u8 *buf, size_t maxlen)
@@ -422,7 +422,7 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, size_t count,
 	if (count < 4+size)
 		return -EFAULT;
 	if (nbt_platform != SHOULD_BSWAP) {
-		unaligned_write32(head, len);
+		unaligned_write((u32 *)head, len);
 		head  += 4;
 		count -= 4;
 		memcpy(head, dat, size);
@@ -431,7 +431,7 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, size_t count,
 		/* head could be 0 due to overflow, probably fine. */
 		return head - buf;
 	}
-	unaligned_bswap_write32(head, len);
+	unaligned_write((u32 *)head, bswap32(len));
 	head  += 4;
 	count -= 4;
 	switch (membsize) {
@@ -442,7 +442,7 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, size_t count,
 		break;
 	case 4:
 		while (len--) {
-			unaligned_bswap_write32(head, *(u32 *)dat);
+			unaligned_write((u32 *)head, bswap32(len));
 			head += 4;
 			dat  += 4;
 		}
@@ -450,7 +450,7 @@ static ssize_t nbt_addkey_arr(u8 *restrict buf, size_t count,
 		break;
 	case 8:
 		while (len--) {
-			unaligned_bswap_write64(head, *(u64 *)dat);
+			unaligned_write((u64 *)head, bswap64(len));
 			head += 8;
 			dat  += 8;
 		}

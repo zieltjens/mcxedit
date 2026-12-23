@@ -33,6 +33,7 @@ struct mcx;
 /* These definitions will only be included for MCX source code. */
 #ifdef MCXEDIT_SOURCE
 #define __alias(symbol) __attribute__((__alias__(#symbol)))
+#define __packed        __attribute__((__packed__))
 #define __maybe_unused  __attribute__((__unused__))
 #define __used          __attribute__((__used__))
 
